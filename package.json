@@ -1,0 +1,6 @@
+{
+    "name ": "api-mensajeria",
+    "scripts": {
+        "dev": "./run.bash"
+    }
+}
