@@ -1,6 +1,9 @@
 {
     "name ": "api-mensajeria",
     "scripts": {
-        "dev": "./run.bash"
+        "dev": "./run.bash",
+        "config":"./config.bash",
+        "w":"run.bat",
+        "wconfig":"config.bat"
     }
 }

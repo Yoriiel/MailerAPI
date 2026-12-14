@@ -41,23 +41,25 @@ class SendEmailCommand:
     attachments: list[EmailAttachment] = field(default_factory=list)
 
 
-def _parse_addresses(raw: str, field_name: str, *, optional: bool = False) -> list[str]:
-    if "\r" in raw or "\n" in raw:
-        raise InvalidEmailRequest(f"Invalid {field_name}")
-    addresses = [part.strip() for part in raw.split(",") if part.strip()]
-    if not addresses and not optional:
-        raise InvalidEmailRequest(f"At least one {field_name} address is required")
-    try:
-        return [str(_email_adapter.validate_python(address)) for address in addresses]
-    except ValidationError as exc:
-        raise InvalidEmailRequest(f"Invalid email address in {field_name}") from exc
+
 
 
 class SendEmail:
-    """Validate, compose and deliver an email through the injected port."""
 
     def __init__(self, email_sender: EmailSender) -> None:
         self._email_sender = email_sender
+
+
+    def _parse_addresses(raw: str, field_name: str, *, optional: bool = False) -> list[str]:
+        if "\r" in raw or "\n" in raw:
+            raise InvalidEmailRequest(f"Invalid {field_name}")
+        addresses = [part.strip() for part in raw.split(",") if part.strip()]
+        if not addresses and not optional:
+            raise InvalidEmailRequest(f"At least one {field_name} address is required")
+        try:
+            return [str(_email_adapter.validate_python(address)) for address in addresses]
+        except ValidationError as exc:
+            raise InvalidEmailRequest(f"Invalid email address in {field_name}") from exc
 
     def execute(self, command: SendEmailCommand) -> str:
         if command.body_type not in {"text", "html"}:
@@ -65,10 +67,10 @@ class SendEmail:
         if not command.subject.strip() or "\r" in command.subject or "\n" in command.subject:
             raise InvalidEmailRequest("Invalid subject")
 
-        recipients = _parse_addresses(command.to, "to")
-        cc_addresses = _parse_addresses(command.cc or "", "cc", optional=True)
-        bcc_addresses = _parse_addresses(command.bcc or "", "bcc", optional=True)
-        reply_addresses = _parse_addresses(command.reply_to or "", "reply_to", optional=True)
+        recipients = self._parse_addresses(command.to, "to")
+        cc_addresses = self._parse_addresses(command.cc or "", "cc", optional=True)
+        bcc_addresses = self._parse_addresses(command.bcc or "", "bcc", optional=True)
+        reply_addresses = self._parse_addresses(command.reply_to or "", "reply_to", optional=True)
         envelope_recipients = recipients + cc_addresses + bcc_addresses
         if len(envelope_recipients) > 50:
             raise InvalidEmailRequest("A message can have at most 50 recipients")
