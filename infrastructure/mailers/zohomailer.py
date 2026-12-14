@@ -12,11 +12,6 @@ from application.ports.email_sender import (
 
 
 class ZohoMailer(EmailSender):
-    """Send messages through Zoho Mail's SMTP service.
-
-    Set SMTP_HOST to the Zoho data-center host for the mailbox. The default,
-    smtppro.zoho.com, is for paid, domain-based Zoho Mail accounts.
-    """
 
     def send(self, message: EmailMessage, recipients: list[str]) -> None:
         host = os.getenv("SMTP_HOST", "smtppro.zoho.com")

@@ -1,0 +1,23 @@
+
+services:
+  mailer-api:
+    container_name: mailer-api
+    image: javierspinto/mailer_api:latest
+    restart: unless-stopped
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      - API_KEY=clinipractic
+      -  SMTP_HOST=smtp.zoho.com
+      -  SMTP_PORT=587
+      -  SMTP_USER=noreply-jclinic@ccwebdev.cc
+      -  SMTP_PASSWORD=5gRb!xgm@64-Q
+      -  SMTP_FROM=noreply-jclinic@ccwebdev.cc
+      -  MAX_ATTACHMENT_BYTES=20971520
+      -  MAX_BATCH_ATTACHMENT_BYTES=20971520
+      -  MAX_EMAILS_PER_REQUEST=100
+      -  MAX_CONCURRENT_SENDS=5
+
+

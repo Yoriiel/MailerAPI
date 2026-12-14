@@ -84,8 +84,13 @@ def send_one(index, command):
             "status": "failed",
             "error": "Email provider configuration is incomplete"
         }
+    except EmailDeliveryError as exc:
+        logger.exception(
+            "Email delivery failed | Item: %s | Error: %s",
+            index,
+            str(exc)
+        )
 
-    except EmailDeliveryError:
         return {
             "index": index,
             "status": "failed",

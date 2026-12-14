@@ -10,4 +10,5 @@ def require_api_key(
         raise HTTPException(503, "API_KEY is not configured")
 
     if provided != expected:
+        print(provided , " ", expected)
         raise HTTPException(401, "Invalid API key")
