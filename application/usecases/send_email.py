@@ -50,6 +50,7 @@ class SendEmail:
         self._email_sender = email_sender
 
 
+    @staticmethod
     def _parse_addresses(raw: str, field_name: str, *, optional: bool = False) -> list[str]:
         if "\r" in raw or "\n" in raw:
             raise InvalidEmailRequest(f"Invalid {field_name}")

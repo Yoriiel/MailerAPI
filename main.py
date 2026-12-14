@@ -1,9 +1,9 @@
 from fastapi import FastAPI
 from dotenv import load_dotenv
 
-from presentation.controllers.email_controller import router as email_router
-
 load_dotenv()
+
+from presentation.controllers.email_controller import router as email_router
 
 app = FastAPI(
     title="Clinic Messaging API",

@@ -4,14 +4,15 @@ import base64
 import binascii
 import os
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 from domain.entitites.EmailRequest import BatchRequest
 from presentation.dependencies.email_dependencies import (send_email,email_workers)
+from presentation.dependencies.authentication import require_api_key
 from application.usecases.send_email import (EmailAttachment,InvalidEmailRequest,SendEmailCommand)
 from application.ports.email_sender import (EmailDeliveryError,EmailSenderConfigurationError)
 
-router = APIRouter(prefix="/messages", tags=["Messages"])
+router = APIRouter(tags=["Messages"])
 logger = logging.getLogger(__name__)
 
 
@@ -105,7 +106,7 @@ def send_one(index, command):
         }
 
 
-@router.post("/", status_code=200)
+@router.post("/messages", status_code=200, dependencies=[Depends(require_api_key)])
 async def send_messages(request: BatchRequest):
 
     commands = []
