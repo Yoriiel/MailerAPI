@@ -1,7 +1,8 @@
 # Clinic Messaging API
 
-API pequeña para enviar correos parametrizables desde la web de la clínica.
-Recibe destinatarios, asunto, cuerpo de texto o HTML, copias y archivos adjuntos.
+API para enviar correos desde la web de la clínica. `POST /messages` recibe un JSON con
+un arreglo `emails`; cada elemento es un correo independiente. Se procesan hasta tres envíos
+simultáneamente por proceso de la API. Si el arreglo contiene más de tres, los demás esperan.
 
 ## Ejecutar localmente
 
@@ -12,15 +13,15 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Configura las variables SMTP y `API_KEY` en el entorno donde ejecutes la API, y luego:
+Configura `API_KEY` y las variables SMTP en `.env`, luego inicia la API:
 
 ```bash
 uvicorn main:app --reload
 ```
 
-La documentación interactiva queda en `http://127.0.0.1:8000/docs` y el estado en `/health`.
+La documentación interactiva está en `http://127.0.0.1:8000/docs`.
 
-### Zoho Mail
+## Zoho Mail
 
 La aplicación usa Zoho SMTP por TLS. Para una cuenta organizacional de Zoho con dominio
 propio, configura el host y el puerto que aparecen en **Server Configurations Details** de
@@ -42,39 +43,90 @@ SMTP_FROM=correo@tu-dominio.com
 
 `SMTP_FROM` debe ser la dirección autenticada o un alias autorizado en Zoho.
 
-## Arquitectura
+## Enviar desde Postman
 
-- `application/ports/email_sender.py`: puerto abstracto para enviar correo y errores del puerto.
-- `application/usecases/send_email.py`: valida, compone y ejecuta el envío de mensajes.
-- `infrastructure/mailers/zohomailer.py`: adaptador SMTP de Zoho Mail.
-- `main.py`: adaptador HTTP de FastAPI; convierte formularios, archivos y errores HTTP.
+- Método: `POST`
+- URL local: `http://127.0.0.1:8000/messages` (en Render, usa la URL del servicio y `/messages`)
+- Header: `X-API-Key: <tu API_KEY>`
+- Body: **raw → JSON**
 
-## Enviar un correo
+Ejemplo sin adjuntos:
 
-`POST /messages` usa `multipart/form-data`. `to`, `subject` y `body` son obligatorios.
-`cc`, `bcc`, `reply_to`, `tags` y `attachments` son opcionales. `body_type` admite `text` o `html`.
-Las direcciones múltiples se separan por comas. El límite total de adjuntos es 20 MB.
-
-```bash
-curl -X POST http://localhost:8000/messages \
-  -H 'X-API-Key: replace-with-a-long-random-secret' \
-  -F 'to=paciente@example.com' \
-  -F 'cc=medico@example.com' \
-  -F 'subject=Resultados disponibles' \
-  -F 'body=Adjuntamos sus resultados.' \
-  -F 'body_type=text' \
-  -F 'tags=resultados' \
-  -F 'attachments=@resultado.pdf'
+```json
+{
+  "emails": [
+    {
+      "to": "paciente1@example.com",
+      "subject": "Resultados disponibles",
+      "body": "<p>Hola, adjuntamos sus resultados.</p>",
+      "body_type": "html",
+      "cc": ["medico@example.com"],
+      "bcc": [],
+      "reply_to": "clinica@example.com",
+      "tags": ["resultados"],
+      "attachments": []
+    },
+    {
+      "to": "paciente2@example.com",
+      "subject": "Cita confirmada",
+      "body": "Su cita está confirmada.",
+      "body_type": "text"
+    }
+  ]
+}
 ```
 
-Para una plantilla HTML, envía `body_type=html` y el contenido de `body` como HTML. La API
-solo envía el contenido que recibe: la web puede rellenar sus plantillas antes de llamar.
-`cc` agrega a alguien como destinatario visible; `bcc` lo agrega como copia oculta.
-No reenvía un correo existente.
+`to` acepta una dirección, una lista JSON de direcciones o varias separadas por comas.
+`cc`, `bcc` y `reply_to` aceptan una dirección, una lista de direcciones o `null`.
+`body_type` acepta `text` o `html`.
+`tags` y `attachments` son opcionales.
 
-## Uso previsto
+## Adjuntar archivos
 
-Mantén la clave API y credenciales SMTP en el servidor, nunca en el navegador. Sirve la API
-solo por HTTPS en producción. No se registran cuerpos ni destinatarios en la aplicación.
-Los tags se incluyen como cabecera `X-Clinic-Tags`; su uso/retención depende del proveedor
-de correo. Este prototipo no almacena mensajes ni adjuntos.
+Como el request usa JSON, el contenido del archivo debe convertirse a Base64. Los adjuntos
+pueden sumar hasta 20 MB por petición, antes de la codificación Base64. En Postman, añade
+cualquier adjunto dentro del mensaje correspondiente así:
+
+```json
+"attachments": [
+  {
+    "filename": "resultado.pdf",
+    "content_type": "application/pdf",
+    "content_base64": "<contenido del archivo codificado en Base64>"
+  }
+]
+```
+
+Reemplaza el marcador por el Base64 real, sin prefijos como `data:application/pdf;base64,`.
+La codificación Base64 aumenta el tamaño enviado aproximadamente un tercio.
+
+## Respuesta
+
+Cada resultado conserva el índice del mensaje en el arreglo. Un envío fallido no detiene los
+demás; se devuelven `sent`, `failed`, `message_id` o un error genérico por mensaje.
+
+```json
+{
+  "status": "partial_failure",
+  "total": 2,
+  "sent": 1,
+  "failed": 1,
+  "results": [
+    {"index": 1, "status": "sent", "message_id": "..."},
+    {"index": 2, "status": "failed", "error": "Email provider could not send the message"}
+  ]
+}
+```
+
+Se aceptan hasta 100 mensajes en una petición. Los datos Base64 inválidos o adjuntos que
+superen el límite total rechazan toda la petición antes de comenzar envíos.
+
+## Seguridad y arquitectura
+
+Mantén la clave API y las credenciales SMTP en el servidor, nunca en el navegador. Usa HTTPS
+en producción. La aplicación no guarda correos ni adjuntos.
+
+- `application/ports/email_sender.py`: contrato para proveedores y errores de envío.
+- `application/usecases/send_email.py`: valida, compone y envía cada correo.
+- `infrastructure/mailers/zohomailer.py`: adaptador SMTP de Zoho Mail.
+- `main.py`: rutas HTTP, JSON/Base64 y hasta tres envíos simultáneos.
